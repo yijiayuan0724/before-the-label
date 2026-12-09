@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Before the Label</title>
+  <meta name="description" content="A shared space for looking at art. Choose a detail, say what you notice, see how others look, and read the label after.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <a class="brand" href="#/">Before <em>the</em> Label</a>
+    <nav class="nav" aria-label="Site">
+      <a href="#/gallery" data-nav="gallery">Gallery</a>
+      <a href="#/notebook" data-nav="notebook">My Notebook</a>
+      <a href="#/about" data-nav="about">About</a>
+    </nav>
+    <div class="modes" role="radiogroup" aria-label="Viewing mode">
+      <button type="button" role="radio" data-mode="looking" aria-checked="false"><span>Just Looking</span></button>
+      <button type="button" role="radio" data-mode="shared" aria-checked="false"><span>Shared Eyes</span></button>
+      <button type="button" role="radio" data-mode="label" aria-checked="false"><span>The Label</span></button>
+    </div>
+  </header>
+
+  <div id="demo" class="demo" hidden>
+    Demo mode: the shared database is not connected yet, so observations are only kept in this browser.
+  </div>
+
+  <main id="main" tabindex="-1"></main>
+
+  <button type="button" id="labelBtn" class="label-btn" hidden aria-controls="drawer" aria-expanded="false">Label</button>
+  <aside id="drawer" class="drawer" aria-label="Museum label" hidden>
+    <button type="button" class="drawer-close" aria-label="Close label">×</button>
+    <div class="drawer-body"></div>
+  </aside>
+
+  <div id="live" class="sr" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="data/artworks.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
