@@ -16,12 +16,13 @@
   const MODES = {
     looking: { name: "Just Looking", blurb: "Only you and the artwork. Your crops and words go into your notebook. No one else's answers, and no label unless you ask for it." },
     shared: { name: "Shared Eyes", blurb: "After you respond, see an inbox of first impressions from other visitors. Each one is a detail and a sentence. No likes, no ranking." },
-    label: { name: "The Label", blurb: "After you respond, read the museum information: title, artist, date, context, and a few details experts point to." }
+    label: { name: "The Label", blurb: "The museum information is with you from the start: title, artist, date, label and context, then a few details experts point to." }
   };
   const STEPS = [
     ["look", "Look"], ["choose", "Choose a detail"], ["respond", "Respond"],
     ["reveal", "Reveal"], ["again", "Look again"]
   ];
+  const STEP_ORDER = ["look", "choose", "respond", "reveal", "again", "compare"];
   const QUESTIONS = [
     ["drew", "What drew you to this detail?"],
     ["feel", "How does it make you feel?"],
@@ -89,6 +90,7 @@
         again: Object.assign({ share: true }, saved.again || {}),
         qIndex: saved.first && saved.first.done ? 3 : 0
       };
+      work[id].reached = STEP_ORDER.indexOf(work[id].step);
     }
     return work[id];
   }
@@ -113,7 +115,7 @@
     setMode(b.dataset.mode, true);
     // Re-render only what depends on the mode. Nothing typed is lost:
     // every keystroke is already kept in state.
-    if (current.page === "artwork" && W(current.id).step === "reveal") render();
+    if (current.page === "artwork") render();
     if (current.page === "opening") render();
   }));
   setMode(mode, false);
@@ -241,11 +243,14 @@
     const s = W(art.id);
     const n = indexOf(art.id) + 1;
     const stepIndex = STEPS.findIndex(([k]) => k === s.step);
-    const progress = h("ol", { class: "steps", "aria-label": "Steps" },
-      STEPS.map(([k, name], i) => h("li", {
-        class: (i < stepIndex || s.step === "compare" ? "done" : "") + (k === s.step ? " now" : ""),
-        "aria-current": k === s.step ? "step" : null
-      }, name)));
+    const progress = h("ol", { class: "steps", "aria-label": "Steps. Select a step you have already reached to go back to it." },
+      STEPS.map(([k, name], i) => {
+        const canGo = k !== s.step && i <= s.reached && (k !== "respond" || s.first.w);
+        return h("li", {
+          class: (i < stepIndex || s.step === "compare" ? "done" : "") + (k === s.step ? " now" : ""),
+          "aria-current": k === s.step ? "step" : null
+        }, canGo ? h("button", { type: "button", class: "step-go", onclick: () => go(art, k) }, name) : name);
+      }));
     const head = h("div", { class: "flow-head" },
       h("a", { class: "back", href: "#/gallery" }, "← Gallery"),
       h("span", { class: "work-no" }, "No. " + n),
@@ -255,9 +260,26 @@
       look: stepLook, choose: stepChoose, respond: stepRespond,
       reveal: stepReveal, again: stepAgain, compare: stepCompare
     }[s.step](art, s);
+    // In The Label mode the museum information is there from the first step.
+    if (mode === "label" && s.step !== "reveal" && s.step !== "compare") {
+      const col = body.querySelector(".prompt");
+      if (col) col.prepend(labelPeek(art));
+    }
     return h("section", { class: "flow step-" + s.step }, head, body);
   }
-  function go(art, step) { W(art.id).step = step; render(); window.scrollTo(0, 0); }
+  function labelPeek(art) {
+    return h("details", { class: "label-peek", open: true },
+      h("summary", null, h("span", { class: "eyebrow" }, "The Label")),
+      h("div", { class: "wall-label" }, tombstone(art), h("div", { class: "label-text" }, art.label.map((p) => h("p", null, p)))),
+      h("details", { class: "peek-context" }, h("summary", null, "Context"),
+        h("div", { class: "context-text" }, art.context.map((p) => h("p", null, p)))));
+  }
+  function go(art, step) {
+    const s = W(art.id);
+    s.step = step;
+    s.reached = Math.max(s.reached, STEP_ORDER.indexOf(step));
+    render(); window.scrollTo(0, 0);
+  }
 
   // -- Look: whole image, zoomable
   function stepLook(art) {
@@ -486,6 +508,7 @@
 
   function stepReveal(art, s) {
     const next = h("div", { class: "row end" },
+      h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "respond") }, "← Back to my answers"),
       h("button", { type: "button", class: "btn primary", onclick: () => go(art, "again") }, "Look again →"));
     let content;
     if (mode === "looking") content = revealLooking(art, s);
@@ -626,7 +649,7 @@
       h("label", { for: "now", class: "qlabel" }, "What do you notice now?"), ta,
       h("div", { class: "row check" }, share, h("label", { for: "share2" }, "Add this to the shared inbox too.")),
       save, status,
-      h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "reveal") }, "← Back")
+      h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "reveal") }, "← Back to the reveal")
     ]);
     return lay.el;
   }
@@ -649,6 +672,7 @@
       h("div", { class: "row center" },
         h("a", { class: "btn primary", href: "#/gallery" }, "Back to the gallery"),
         h("a", { class: "btn", href: "#/notebook" }, "Open my notebook"),
+        h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "again") }, "← Back to looking again"),
         h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "reveal") }, "See the reveal again")));
   }
 

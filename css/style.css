@@ -169,6 +169,16 @@ main:focus, main:focus-visible { outline: none; }
 .steps { list-style: none; display: flex; gap: .2rem; margin: 0 0 0 auto; padding: 0; flex-wrap: wrap; counter-reset: s; }
 .steps li { counter-increment: s; font: 500 .7rem/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: .5em .7em; border-bottom: 2px solid var(--rule); }
 .steps li::before { content: counter(s) " "; color: var(--rule); }
+.steps .step-go { all: unset; cursor: pointer; }
+.steps .step-go:hover, .steps .step-go:focus-visible { color: var(--oxblood); text-decoration: underline; text-underline-offset: 3px; }
+.label-peek { margin: 0 0 1.4rem; }
+.label-peek > summary { cursor: pointer; list-style: none; margin-bottom: .5rem; }
+.label-peek > summary::-webkit-details-marker { display: none; }
+.label-peek > summary::after { content: " · hide"; font: .75rem var(--ui); color: var(--muted); }
+.label-peek:not([open]) > summary::after { content: " · show"; }
+.label-peek .wall-label { padding: 1rem 1.1rem; }
+.peek-context { margin-top: .6rem; }
+.peek-context > summary { cursor: pointer; font: 500 .75rem/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); padding: .4em 0; }
 .steps li.done { color: var(--ink-2); border-color: var(--gilt); }
 .steps li.now { color: var(--ink); border-color: var(--oxblood); }
 
