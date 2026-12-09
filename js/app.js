@@ -103,6 +103,31 @@
     if (!prefs.seen.includes(id)) { prefs.seen.push(id); Store.prefs.set({ seen: prefs.seen }); }
   }
 
+  // Keep the shared inbox in step with this visitor's own answers:
+  // add, update or remove their shared copy. Returns what happened.
+  async function syncShared(id, s, phase) {
+    const o = phase === "again" ? s.again : s.first;
+    const keys = phase === "again" ? ["now_notice"] : ["drew", "feel", "evidence"];
+    const hasWords = keys.some((k) => (o[k] || "").trim());
+    const name = s.first.anon ? null : s.first.name;
+    let result = "none";
+    if (o.sharedId) {
+      if (!o.editKey) return "locked";
+      if (!hasWords || o.share === false) {
+        await Store.deleteShared(o.sharedId, o.editKey);
+        o.sharedId = null; o.editKey = null; result = "removed";
+      } else {
+        await Store.editShared(o.sharedId, o.editKey, Object.assign({}, o, { name: name }));
+        result = "updated";
+      }
+    } else if (o.share !== false && hasWords && o.w) {
+      const row = await Store.addShared(Object.assign({ artwork_id: id, phase: phase }, o, { name: name }));
+      if (row) { o.sharedId = row.id; o.editKey = row.editKey || null; result = "shared"; }
+    }
+    persist(id);
+    return result;
+  }
+
   // ---------- mode switch ----------
   const modeBtns = document.querySelectorAll("[data-mode]");
   function setMode(m, announce) {
@@ -457,20 +482,21 @@
       const name = h("input", { type: "text", id: "nm", maxlength: "40", placeholder: "optional", autocomplete: "off" });
       name.value = f.name || "";
       name.addEventListener("input", () => { f.name = name.value; persist(art.id); });
+      const anon = h("input", { type: "checkbox", id: "anon" });
+      anon.checked = !!f.anon;
+      anon.addEventListener("change", () => { f.anon = anon.checked; persist(art.id); });
       const share = h("input", { type: "checkbox", id: "share" });
       share.checked = f.share !== false;
       share.addEventListener("change", () => { f.share = share.checked; persist(art.id); });
       const status = h("p", { class: "status", role: "status" });
       const save = h("button", { type: "button", class: "btn primary" }, "Save and continue →");
       save.addEventListener("click", async () => {
-        const hasWords = ["drew", "feel", "evidence"].some((k) => (f[k] || "").trim());
-        f.done = true; f.at = new Date().toISOString();
+        f.done = true; f.at = f.at || new Date().toISOString();
         persist(art.id); markSeen(art.id);
-        if (f.share !== false && hasWords && !f.sharedId) {
-          save.disabled = true; status.textContent = "Sharing…";
+        {
+          save.disabled = true; status.textContent = "Saving…";
           try {
-            const row = await Store.addShared({ artwork_id: art.id, phase: "first", x: f.x, y: f.y, w: f.w, h: f.h, drew: f.drew, feel: f.feel, evidence: f.evidence, name: f.name });
-            if (row) { f.sharedId = row.id; persist(art.id); }
+            await syncShared(art.id, s, "first");
           } catch (err) {
             status.textContent = "Couldn't share it right now (" + err.message + "). It is still saved in your notebook.";
             save.disabled = false; save.textContent = "Continue anyway →";
@@ -482,7 +508,8 @@
       });
       return h("div", { class: "finish-in" },
         h("div", { class: "row field" }, h("label", { for: "nm" }, "Your name or initials"), name),
-        h("div", { class: "row check" }, share, h("label", { for: "share" }, "Add my detail and words to the shared inbox, so other visitors can see them. (Anonymous unless you add a name.)")),
+        h("div", { class: "row check" }, anon, h("label", { for: "anon" }, "Stay anonymous. Show me as \u201cA visitor\u201d in the shared inbox, even if I typed a name.")),
+        h("div", { class: "row check" }, share, h("label", { for: "share" }, "Add my detail and words to the shared inbox, so other visitors can see them. You can edit or delete them later in My Notebook.")),
         save, status);
     }
     build();
@@ -631,14 +658,10 @@
     const status = h("p", { class: "status", role: "status" });
     const save = h("button", { type: "button", class: "btn primary" }, "Save and compare →");
     save.addEventListener("click", async () => {
-      a.done = true; a.at = new Date().toISOString(); persist(art.id); markSeen(art.id);
-      if (a.w && a.share !== false && (a.now_notice || "").trim() && !a.sharedId) {
-        save.disabled = true; status.textContent = "Sharing…";
-        try {
-          const row = await Store.addShared({ artwork_id: art.id, phase: "again", x: a.x, y: a.y, w: a.w, h: a.h, now_notice: a.now_notice, name: s.first.name });
-          if (row) { a.sharedId = row.id; persist(art.id); }
-        } catch (err) { status.textContent = "Couldn't share it right now. It is saved in your notebook."; }
-      }
+      a.done = true; a.at = a.at || new Date().toISOString(); persist(art.id); markSeen(art.id);
+      save.disabled = true; status.textContent = "Saving…";
+      try { await syncShared(art.id, s, "again"); }
+      catch (err) { status.textContent = "Couldn't share it right now. It is saved in your notebook."; }
       go(art, "compare");
     });
     const lay = chooseLayout(art, a, (rr) => { Object.assign(a, rr); persist(art.id); }, (preview) => [
@@ -685,18 +708,117 @@
         h("p", { class: "eyebrow" }, "My Notebook"),
         h("h1", null, "An archive of looking"),
         h("p", { class: "lede" }, "Every detail you chose and every word you wrote, kept in this browser.")),
-      ids.length ? h("ol", { class: "nb-list" }, ids.map((id) => {
-        const art = byId(id), e = all[id];
-        return h("li", { class: "nb-entry" },
-          h("div", { class: "nb-head" },
-            h("img", { src: art.image, alt: "" }),
-            h("div", null, h("h2", null, h("em", null, art.title)), h("p", { class: "muted" }, art.artist + ", " + art.date),
-              h("a", { href: "#/a/" + id, class: "btn quiet" }, "Return to this work →"))),
-          h("div", { class: "pair" },
-            h("div", { class: "half" }, h("p", { class: "eyebrow" }, "First look"), myCard(art, e.first, "first")),
-            e.again && (e.again.w || e.again.now_notice) ? h("div", { class: "half" }, h("p", { class: "eyebrow" }, "Looking again"), e.again.w ? myCard(art, e.again, "again") : h("p", { class: "voice" }, e.again.now_notice)) : null));
-      })) : h("div", { class: "empty" }, h("p", null, "Your notebook is empty for now."), h("a", { class: "btn primary", href: "#/gallery" }, "Go to the gallery")),
+      ids.length ? h("ol", { class: "nb-list" }, ids.map((id) => nbEntry(id))
+      ) : h("div", { class: "empty" }, h("p", null, "Your notebook is empty for now."), h("a", { class: "btn primary", href: "#/gallery" }, "Go to the gallery")),
       ids.length < ART.length && ids.length ? h("p", { class: "center" }, h("a", { class: "btn", href: "#/gallery" }, "Keep looking: " + (ART.length - ids.length) + " works left")) : null);
+  }
+
+  // One work in the notebook: read, edit or delete.
+  function nbEntry(id) {
+    const art = byId(id);
+    const st = W(id);
+    const li = h("li", { class: "nb-entry" });
+    const status = h("p", { class: "status", role: "status" });
+    const isShared = () => !!(st.first.sharedId || st.again.sharedId);
+    const locked = () => (st.first.sharedId && !st.first.editKey) || (st.again.sharedId && !st.again.editKey);
+
+    function head(actions) {
+      return h("div", { class: "nb-head" },
+        h("img", { src: art.image, alt: "" }),
+        h("div", null, h("h2", null, h("em", null, art.title)), h("p", { class: "muted" }, art.artist + ", " + art.date),
+          h("div", { class: "row nb-actions" }, actions)));
+    }
+    function readView() {
+      const e = st;
+      const sharedNote = isShared()
+        ? h("p", { class: "muted nb-note" }, "Shared in the inbox" + (st.first.anon ? ", anonymously" : st.first.name ? " as \u201c" + st.first.name + "\u201d" : ", anonymously") + ".")
+        : null;
+      li.replaceChildren(
+        head([
+          h("a", { href: "#/a/" + id, class: "btn quiet" }, "Return to this work →"),
+          h("button", { type: "button", class: "btn quiet", onclick: editView }, "Edit"),
+          h("button", { type: "button", class: "btn quiet danger", onclick: remove }, "Delete")]),
+        sharedNote,
+        h("div", { class: "pair" },
+          h("div", { class: "half" }, h("p", { class: "eyebrow" }, "First look"), myCard(art, e.first, "first")),
+          e.again && (e.again.w || e.again.now_notice) ? h("div", { class: "half" }, h("p", { class: "eyebrow" }, "Looking again"), e.again.w ? myCard(art, e.again, "again") : h("p", { class: "voice" }, e.again.now_notice)) : null),
+        status);
+    }
+    function editView() {
+      const draft = { first: Object.assign({}, st.first), again: Object.assign({}, st.again) };
+      const area = (o, k, label) => {
+        const ta = h("textarea", { id: "nb-" + id + "-" + k, rows: "3", maxlength: "600", placeholder: "In your own words…" });
+        ta.value = o[k] || "";
+        ta.addEventListener("input", () => (o[k] = ta.value));
+        return h("div", { class: "qblock" }, h("label", { for: ta.id, class: "qlabel" }, label), ta);
+      };
+      const name = h("input", { type: "text", id: "nb-" + id + "-nm", maxlength: "40", placeholder: "optional", autocomplete: "off" });
+      name.value = draft.first.name || "";
+      name.addEventListener("input", () => (draft.first.name = name.value));
+      const anon = h("input", { type: "checkbox", id: "nb-" + id + "-anon" });
+      anon.checked = !!draft.first.anon;
+      anon.addEventListener("change", () => (draft.first.anon = anon.checked));
+      const share = h("input", { type: "checkbox", id: "nb-" + id + "-share" });
+      share.checked = isShared() || draft.first.share !== false && !draft.first.done;
+      const hasAgain = !!(st.again.w || st.again.now_notice);
+      const saveBtn = h("button", { type: "button", class: "btn primary" }, "Save changes");
+      saveBtn.addEventListener("click", async () => {
+        saveBtn.disabled = true; status.textContent = "Saving…";
+        Object.assign(st.first, draft.first, { share: share.checked });
+        Object.assign(st.again, draft.again, { share: share.checked });
+        persist(id);
+        let msg = "Saved in your notebook.";
+        try {
+          const r1 = await syncShared(id, st, "first");
+          const r2 = hasAgain ? await syncShared(id, st, "again") : "none";
+          const rs = [r1, r2];
+          if (rs.includes("locked")) msg = "Saved in your notebook. The copy in the shared inbox was shared before editing was possible, so it stays as it was.";
+          else if (rs.includes("removed") && !isShared()) msg = "Saved, and removed from the shared inbox.";
+          else if (rs.includes("updated") || rs.includes("shared")) msg = "Saved, and updated in the shared inbox.";
+        } catch (err) {
+          msg = "Saved in your notebook, but the shared inbox couldn't be updated right now " + err.message + ".";
+        }
+        readView(); status.textContent = msg;
+      });
+      li.replaceChildren(
+        head([h("span", { class: "eyebrow" }, "Editing")]),
+        h("div", { class: "nb-edit" },
+          h("div", { class: "nb-edit-detail" }, crop(art, st.first, "big"),
+            h("p", { class: "hint" }, "To choose a different detail, return to this work and use the steps at the top.")),
+          h("div", null,
+            h("p", { class: "eyebrow" }, "First look"),
+            QUESTIONS.map(([k, q]) => area(draft.first, k, q)),
+            hasAgain ? [h("p", { class: "eyebrow" }, "Looking again"), area(draft.again, "now_notice", "What do you notice now?")] : null,
+            h("div", { class: "row field" }, h("label", { for: name.id }, "Your name or initials"), name),
+            h("div", { class: "row check" }, anon, h("label", { for: anon.id }, "Stay anonymous in the shared inbox.")),
+            h("div", { class: "row check" }, share, h("label", { for: share.id }, "Keep this in the shared inbox. Untick to remove it from there.")),
+            h("div", { class: "row" }, saveBtn,
+              h("button", { type: "button", class: "btn quiet", onclick: () => { readView(); } }, "Cancel")),
+            status)));
+      li.querySelector("textarea").focus();
+    }
+    async function remove() {
+      const q = isShared()
+        ? "Delete everything you wrote about this work? It will also be removed from the shared inbox. This can't be undone."
+        : "Delete everything you wrote about this work? This can't be undone.";
+      if (!window.confirm(q)) return;
+      let note = "";
+      for (const o of [st.first, st.again]) {
+        if (!o.sharedId) continue;
+        if (!o.editKey) { note = " One shared copy was shared before deleting was possible, so it stays in the inbox."; continue; }
+        try { await Store.deleteShared(o.sharedId, o.editKey); }
+        catch (err) { note = " The shared inbox couldn't be reached, so a shared copy may still be there."; }
+      }
+      Store.notebook.clear(id);
+      delete work[id];
+      const p = Store.prefs.get();
+      Store.prefs.set({ seen: p.seen.filter((x) => x !== id) });
+      render();
+      say("Deleted." + note);
+      if (note) window.alert("Deleted from your notebook." + note);
+    }
+    readView();
+    return li;
   }
 
   // ---------- 6. about ----------
@@ -720,7 +842,7 @@
             h("li", null, "You choose what to share. Your notebook stays in your own browser."))),
         h("div", null,
           h("h2", { class: "small-head" }, "What is stored"),
-          h("p", null, "If you choose to share, the site stores the position of your detail, your answers, the time, and a name only if you type one. There are no accounts. Observations can be hidden by the site's author if they are inappropriate. Your notebook, mode and progress stay in this browser only."),
+          h("p", null, "If you choose to share, the site stores the position of your detail, your answers, the time, and a name only if you type one. There are no accounts. Observations can be hidden by the site's author if they are inappropriate. Your notebook, mode and progress stay in this browser only. You can edit or delete anything you wrote, including what you shared, from My Notebook, and you can choose to stay anonymous."),
           h("h2", { class: "small-head" }, "References"),
           h("ul", { class: "plain-list" },
             ref("Visual Thinking Strategies", "https://vtshome.org/", "open questions, and \"What do you see that makes you say that?\""),

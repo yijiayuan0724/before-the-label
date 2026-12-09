@@ -57,19 +57,59 @@
     return res.json();
   }
 
+  const newKey = () => (crypto.randomUUID ? crypto.randomUUID()
+    : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+
+  // Returns the new row plus editKey: the secret that lets this browser edit or
+  // delete it later (null if the database is not set up for editing yet).
   async function addShared(o) {
     const row = clean(o);
     if (!row.drew && !row.feel && !row.evidence && !row.now_notice) return null;
     if (!shared) {
       const saved = Object.assign({ id: "local-" + Date.now(), created_at: new Date().toISOString() }, row);
       const all = load(K.demo, []); all.push(saved); save(K.demo, all);
+      saved.editKey = "local";
       return saved;
     }
-    const res = await fetch(url + "/rest/v1/observations", {
-      method: "POST", headers: headers({ Prefer: "return=representation" }), body: JSON.stringify(row)
+    const post = (body) => fetch(url + "/rest/v1/observations?select=id,created_at", {
+      method: "POST", headers: headers({ Prefer: "return=representation" }), body: JSON.stringify(body)
     });
+    const editKey = newKey();
+    let res = await post(Object.assign({ edit_key: editKey }, row));
+    let keyed = true;
+    if (!res.ok && (res.status === 400 || res.status === 401 || res.status === 403)) {
+      // Database not updated for editing yet: share without an edit key.
+      res = await post(row); keyed = false;
+    }
     if (!res.ok) throw new Error("Could not share your observation (" + res.status + ")");
-    return (await res.json())[0];
+    const out = (await res.json())[0];
+    if (out) out.editKey = keyed ? editKey : null;
+    return out;
+  }
+
+  async function rpc(fn, args) {
+    const res = await fetch(url + "/rest/v1/rpc/" + fn, { method: "POST", headers: headers(), body: JSON.stringify(args) });
+    if (!res.ok) throw new Error("(" + res.status + ")");
+    return res.json();
+  }
+
+  // Edit this visitor's own shared observation. Resolves true if it changed.
+  async function editShared(id, editKey, o) {
+    if (!id || !editKey) return false;
+    const row = clean(Object.assign({ x: 0, y: 0, w: 1, h: 1 }, o));
+    if (!shared) {
+      const all = load(K.demo, []); const r = all.find((x) => x.id === id);
+      if (!r) return false;
+      ["drew", "feel", "evidence", "now_notice", "name"].forEach((k) => (r[k] = row[k]));
+      save(K.demo, all); return true;
+    }
+    return rpc("edit_observation", { p_id: id, p_key: editKey, p_drew: row.drew, p_feel: row.feel, p_evidence: row.evidence, p_now_notice: row.now_notice, p_name: row.name });
+  }
+
+  async function deleteShared(id, editKey) {
+    if (!id || !editKey) return false;
+    if (!shared) { save(K.demo, load(K.demo, []).filter((x) => x.id !== id)); return true; }
+    return rpc("delete_observation", { p_id: id, p_key: editKey });
   }
 
   // ---- personal notebook: { [artworkId]: { first: {...}, again: {...}, sharedIds: [] } }
@@ -84,5 +124,5 @@
     set(p) { save(K.prefs, Object.assign(prefs.get(), p)); }
   };
 
-  window.BTLStore = { shared, listShared, addShared, notebook, prefs };
+  window.BTLStore = { shared, listShared, addShared, editShared, deleteShared, notebook, prefs };
 })();

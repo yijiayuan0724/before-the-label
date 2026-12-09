@@ -39,7 +39,8 @@ drop policy if exists "add observation" on public.observations;
 create policy "add observation" on public.observations
   for insert to anon, authenticated with check (hidden = false);
 
--- Visitors can read and add, never edit or delete. Moderate from the dashboard.
+-- Visitors can read and add. To let them edit or delete their own entries,
+-- also run supabase/edit-delete.sql. Moderate from the dashboard.
 revoke all on public.observations from anon, authenticated;
 grant select on public.observations to anon, authenticated;
 grant insert (artwork_id, phase, x, y, w, h, drew, feel, evidence, now_notice, name)
