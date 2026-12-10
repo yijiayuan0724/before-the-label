@@ -732,7 +732,7 @@
       const e = st;
       const sharedNote = isShared()
         ? h("p", { class: "muted nb-note" }, "Shared in the inbox" + (st.first.anon ? ", anonymously" : st.first.name ? " as \u201c" + st.first.name + "\u201d" : ", anonymously") + ".")
-        : null;
+        : "";
       li.replaceChildren(
         head([
           h("a", { href: "#/a/" + id, class: "btn quiet" }, "Return to this work →"),

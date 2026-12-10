@@ -94,7 +94,7 @@ p { margin: 0 0 .9em; }
 @keyframes sound-pulse { 50% { opacity: .35; } }
 .demo { background: #efe1bf; border-bottom: 1px solid var(--gilt-lt); padding: .5rem clamp(1rem, 3vw, 2.5rem); font: .85rem/1.4 var(--ui); color: #5a4520; }
 
-main { padding: clamp(1.2rem, 3vw, 2.5rem); max-width: 82.5rem; margin: 0 auto; }
+main { padding: clamp(1.2rem, 3vw, 2.5rem); max-width: 90rem; margin: 0 auto; }
 main:focus, main:focus-visible { outline: none; }
 
 /* ---------- buttons ---------- */
@@ -296,6 +296,10 @@ article.obs { cursor: default; }
 /* compare + notebook */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
 .half .obs { grid-template-columns: minmax(7.5rem, 42%) 1fr; }
+/* Only a first look: let it use the whole row instead of half of it. */
+.pair > .half:only-child { grid-column: 1 / -1; }
+.pair > .half:only-child .obs { grid-template-columns: minmax(7.5rem, 32%) 1fr; gap: 2rem; padding: 1.4rem; }
+.pair > .half:only-child .obs .voice { font-size: 1.35rem; }
 .center-pic { min-height: 0; margin-bottom: 1.5rem; }
 .notebook .nb-list { list-style: none; padding: 0; }
 .nb-entry { border-top: 1px solid var(--rule); padding: 1.6rem 0 .4rem; }
