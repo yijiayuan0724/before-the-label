@@ -19,7 +19,7 @@
     label: { name: "The Label", blurb: "The museum information is with you from the start: title, artist, date, label and context, then a few details experts point to." }
   };
   const STEPS = [
-    ["look", "Look"], ["choose", "Choose a detail"], ["respond", "Respond"],
+    ["look", "Look"], ["choose", "Pull a detail"], ["respond", "Respond"],
     ["reveal", "Reveal"], ["again", "Look again"]
   ];
   const STEP_ORDER = ["look", "choose", "respond", "reveal", "again", "compare"];
@@ -364,7 +364,7 @@
     const box = h("div", { class: "sel-box", hidden: true }, h("span", { class: "sel-handle", "aria-hidden": "true" }));
     const stage = h("div", {
       class: "sel-stage", tabindex: "0", role: "application",
-      "aria-label": "Choose a detail. Click or tap a spot to place a frame. With the keyboard: Enter places a frame in the centre, arrow keys move it, Shift with arrows resizes it, Enter confirms."
+      "aria-label": "Pull a detail. Click or tap a spot to place a frame. With the keyboard: Enter places a frame in the centre, arrow keys move it, Shift with arrows resizes it, Enter confirms."
     }, img, box);
     const ratio = art.w / art.h;
     let r = rect && rect.w ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : null;
@@ -441,7 +441,7 @@
   function stepChoose(art, s) {
     const next = h("button", { type: "button", class: "btn primary", disabled: !s.first.w, onclick: () => go(art, "respond") }, "Use this detail →");
     const lay = chooseLayout(art, s.first, (rr) => { Object.assign(s.first, rr); next.disabled = false; persist(art.id); }, (preview) => [
-      h("p", { class: "eyebrow" }, "Choose a detail"),
+      h("p", { class: "eyebrow" }, "Pull a detail"),
       h("h1", { class: "q" }, "Click or tap the spot you noticed first."),
       h("p", { class: "hint" }, "A frame appears. Drag it to move it, and pull its corner to change its size. Keyboard: Enter to place, arrows to move, Shift + arrows to resize, Enter to confirm."),
       preview, next,
@@ -515,7 +515,7 @@
     build();
     return h("div", { class: "stage-wrap respond" },
       h("div", { class: "detail-col" }, h("p", { class: "eyebrow" }, "Your detail"), crop(art, f, "big"),
-        h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "choose") }, "← Choose a different detail")),
+        h("button", { type: "button", class: "btn quiet", onclick: () => go(art, "choose") }, "← Pull a different detail")),
       h("div", { class: "prompt" }, h("p", { class: "eyebrow" }, "Respond"),
         h("p", { class: "hint" }, "Answer as much or as little as you like. Every question can be skipped."),
         list, finish));
@@ -667,7 +667,7 @@
     const lay = chooseLayout(art, a, (rr) => { Object.assign(a, rr); persist(art.id); }, (preview) => [
       h("p", { class: "eyebrow" }, "Look again"),
       h("h1", { class: "q" }, "What do you notice now?"),
-      h("p", { class: "hint" }, "Choose another detail, or the same one again, and say what you see now."),
+      h("p", { class: "hint" }, "Pull another detail, or the same one again, and say what you see now."),
       preview,
       h("label", { for: "now", class: "qlabel" }, "What do you notice now?"), ta,
       h("div", { class: "row check" }, share, h("label", { for: "share2" }, "Add this to the shared inbox too.")),
@@ -784,7 +784,7 @@
         head([h("span", { class: "eyebrow" }, "Editing")]),
         h("div", { class: "nb-edit" },
           h("div", { class: "nb-edit-detail" }, crop(art, st.first, "big"),
-            h("p", { class: "hint" }, "To choose a different detail, return to this work and use the steps at the top.")),
+            h("p", { class: "hint" }, "To pull a different detail, return to this work and use the steps at the top.")),
           h("div", null,
             h("p", { class: "eyebrow" }, "First look"),
             QUESTIONS.map(([k, q]) => area(draft.first, k, q)),
