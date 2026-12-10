@@ -832,7 +832,7 @@
       h("div", { class: "cols" },
         h("div", null,
           h("p", null, "The internet asks for our attention constantly, and often spends it on what can be counted. This project asks for a slower kind of attention: to one artwork at a time, and to what ordinary viewers notice in it."),
-          h("p", null, "It is made for college students who are curious about art but feel they need expert knowledge before they can say anything. Here, the first step is personal: choose the detail that caught your eye and put it into your own words. Museum knowledge is still here, and the label is always one click away, but your own looking comes first."),
+          h("p", null, "It is made for people who are curious about art but feel they need expert knowledge before they can say anything. Here, the first step is personal: choose the detail that caught your eye and put it into your own words. Museum knowledge is still here, and the label is always one click away, but your own looking comes first."),
           h("h2", { class: "small-head" }, "How care is built in"),
           h("ul", { class: "plain-list" },
             h("li", null, "No timer and no score. Every question can be skipped."),
